@@ -4,6 +4,8 @@ Australian meal generator: hybrid retrieval (MongoDB filters + local embeddings)
 
 Generates **one meal per request** against NRAUS prices and AUSNUT 2023 nutrition.
 
+**Learning log:** study notes from building this project are in [docs/LEARNINGS.md](docs/LEARNINGS.md).
+
 ---
 
 ## Prerequisites
