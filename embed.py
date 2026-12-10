@@ -1,7 +1,11 @@
 import numpy as np
 from pymongo import MongoClient, UpdateOne
 from sentence_transformers import SentenceTransformer
+from dotenv import load_dotenv
+import os
 
+load_dotenv()
+MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
 MODEL_NAME = "all-MiniLM-L6-v2"
 BATCH_SIZE = 64
 
@@ -71,7 +75,7 @@ def sanity_check(docs, vectors):
 
 
 def run():
-    client = MongoClient("mongodb://localhost:27017/")
+    client = MongoClient(MONGODB_URI)
     collection = client["nutrition_db"]["products"]
 
     docs = load_documents(collection)

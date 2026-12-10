@@ -1,0 +1,18 @@
+# Never sent to Docker during a build. Keeps secrets out and builds fast
+# (otherwise Docker would upload venv/ and node_modules/ every time).
+.env
+.git
+venv/
+.venv/
+node_modules/
+frontend/
+datasets/
+archive/
+background_assets/
+docs/
+.agents/
+__pycache__/
+*.pyc
+eval_results.csv
+project notes.txt
+fastapi.txt

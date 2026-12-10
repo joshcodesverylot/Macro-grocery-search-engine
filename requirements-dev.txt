@@ -1,0 +1,4 @@
+# Everything for working on MGSE locally: API + data loading + tests.
+#   pip install -r requirements-dev.txt
+-r requirements-ingest.txt
+pytest==9.2.0

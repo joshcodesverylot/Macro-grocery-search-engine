@@ -32,7 +32,7 @@ cd C:\Users\joshu\OneDrive\Desktop\Joshua\cs\etl
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-pip install fastapi uvicorn pymongo sentence-transformers scipy pydantic python-dotenv google-genai openpyxl pandas numpy
+pip install -r requirements.txt
 ```
 
 Keep this venv activated for all Python commands below.

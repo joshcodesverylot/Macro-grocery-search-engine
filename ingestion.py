@@ -3,6 +3,12 @@ import difflib
 import pandas as pd
 from pymongo import MongoClient, ReplaceOne
 
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
+
 DATA_DIR = r"C:\Users\joshu\OneDrive\Desktop\Joshua\cs\etl\datasets"
 NRAUS_FILE = rf"{DATA_DIR}\2020_NRAUS_Australia_New_Zealand_Food_Category_Cost_Dataset.xlsx"
 NUTRIENT_FILE = rf"{DATA_DIR}\AUSNUT 2023 - Food nutrient profiles.xlsx"
@@ -167,7 +173,7 @@ def run_etl():
     # 3. LOAD (Upsert)
     # ==========================================
     print("Loading into local MongoDB...")
-    client = MongoClient("mongodb://localhost:27017/")
+    client = MongoClient(MONGODB_URI)
     collection = client["nutrition_db"]["products"]
 
     # MongoDB can't store NaN meaningfully; missing nutrients become null, never 0

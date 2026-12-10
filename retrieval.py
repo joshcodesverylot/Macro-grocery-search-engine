@@ -1,6 +1,11 @@
 import numpy as np
 from pymongo import MongoClient
 from sentence_transformers import SentenceTransformer
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 FETCH_FIELDS = {
@@ -16,7 +21,7 @@ DAIRY_CATEGORIES = [
 
 # Loaded once when the file is imported; loading takes seconds, encoding a query takes milliseconds
 model = SentenceTransformer(MODEL_NAME)
-collection = MongoClient("mongodb://localhost:27017/")["nutrition_db"]["products"]
+collection = MongoClient(MONGODB_URI)["nutrition_db"]["products"]
 
 
 def build_filter(min_protein_g=None, max_price_per_100g=None, max_kcal=None, exclude_categories=None,

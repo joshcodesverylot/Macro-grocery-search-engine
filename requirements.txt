@@ -1,0 +1,14 @@
+# What the API needs at runtime (this is what goes into the Docker image).
+# Versions pinned to the ones tested in the local venv on 2026-12-04.
+# torch is not listed: sentence-transformers pulls it in. The Dockerfile
+# installs the CPU-only build of torch first to keep the image small.
+
+fastapi==0.143.2
+uvicorn==0.54.0
+pydantic==2.14.1
+python-dotenv==1.2.4
+pymongo==4.19.0
+google-genai==2.31.0
+sentence-transformers==6.1.0
+numpy==2.5.4
+scipy==1.18.1

@@ -1,0 +1,7 @@
+# Extra packages for loading data (ingestion.py, embed.py).
+# Run from your laptop only; never installed on the server.
+#   pip install -r requirements-ingest.txt
+
+-r requirements.txt
+pandas==3.0.6
+openpyxl==3.1.5
