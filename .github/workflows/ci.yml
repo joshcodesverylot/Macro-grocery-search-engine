@@ -1,11 +1,19 @@
-# CI: runs on GitHub's machines every time you push or open a pull request.
-# Each "step" below is one line of the recipe: empty machine -> tests passed.
+# CI/CD: runs on GitHub's machines every time you push or open a pull request.
+#   test          -> every push and PR
+#   docker-build  -> every push/PR that is NOT main (proves the Dockerfile builds)
+#   deploy        -> only pushes to main, only if tests passed: build, push, deploy, check /health
 name: CI
 
 on:
   push:
   pull_request:
     branches: [main]
+
+env:
+  PROJECT_ID: mgse-517914
+  REGION: asia-south1
+  SERVICE: mgse-api
+  IMAGE: asia-south1-docker.pkg.dev/mgse-517914/mgse/api
 
 jobs:
   test:
@@ -18,7 +26,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip                   # Reuse downloads between runs so CI is faster
+          cache: pip
 
       - name: Install dependencies     # 4. CPU-only torch first (no GPU here), then the pinned list
         run: |
@@ -29,9 +37,47 @@ jobs:
         run: pytest -v
 
   docker-build:
-    needs: test                        # Only bother building if the tests passed
+    needs: test
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build the image          # Proves the Dockerfile still works. Not pushed anywhere yet (stage 9).
+      - name: Build the image (not deployed)
         run: docker build -t mgse .
+
+  deploy:
+    needs: test                        # Nothing deploys unless the tests passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write                  # Lets this job ask GitHub for its signed "ID card"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prove identity to Google (Workload Identity Federation, no key file)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/976350324339/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deployer@mgse-517914.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the image
+        # Tag with the commit hash so every deploy can be traced to (and rolled back to) one commit
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t ${IMAGE}:${GITHUB_SHA} .
+          docker push ${IMAGE}:${GITHUB_SHA}
+
+      - name: Deploy to Cloud Run
+        # Only the image changes. Memory, secrets, env vars and max instances
+        # stay as set by the first manual deploy in stage 8.
+        run: |
+          gcloud run deploy ${SERVICE} --image=${IMAGE}:${GITHUB_SHA} --region=${REGION} --quiet
+
+      - name: Check the live /health
+        run: |
+          URL=$(gcloud run services describe ${SERVICE} --region=${REGION} --format='value(status.url)')
+          curl -fsS --retry 5 --retry-delay 10 "${URL}/health" | tee health.json
+          jq -e '.ready == true' health.json
