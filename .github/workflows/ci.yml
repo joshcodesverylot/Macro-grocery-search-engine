@@ -2,6 +2,7 @@
 #   test          -> every push and PR
 #   docker-build  -> every push/PR that is NOT main (proves the Dockerfile builds)
 #   deploy        -> only pushes to main, only if tests passed: build, push, deploy, check /health
+#   frontend      -> only pushes to main, only if tests passed: build the React UI and publish to GitHub Pages
 name: CI
 
 on:
@@ -81,3 +82,43 @@ jobs:
           URL=$(gcloud run services describe ${SERVICE} --region=${REGION} --format='value(status.url)')
           curl -fsS --retry 5 --retry-delay 10 "${URL}/health" | tee health.json
           jq -e '.ready == true' health.json
+
+  frontend:
+    needs: test                        # Same gate: nothing ships unless tests passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write                     # Publish to GitHub Pages
+      id-token: write                  # Pages uses the same signed ID card idea as the Google deploy
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22             # Same major version as your laptop
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install exact dependencies from the lock file
+        run: npm ci
+
+      - name: Build (this is the moment the API URL gets baked into the .js)
+        env:
+          VITE_API_URL: https://mgse-api-976350324339.asia-south1.run.app
+          VITE_BASE: /Macro-grocery-search-engine/
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+      - name: Publish to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4
