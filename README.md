@@ -1,5 +1,11 @@
 # MGSE — Macro Grocery Search Engine
 
+[![CI](https://github.com/joshcodesverylot/Macro-grocery-search-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/joshcodesverylot/Macro-grocery-search-engine/actions/workflows/ci.yml)
+
+**Try it live:** [joshcodesverylot.github.io/Macro-grocery-search-engine](https://joshcodesverylot.github.io/Macro-grocery-search-engine/) · API docs: [mgse-api-976350324339.asia-south1.run.app/docs](https://mgse-api-976350324339.asia-south1.run.app/docs)
+
+> The first request after a quiet period can take 10–20 s while a container starts and loads the embedding model.
+
 Australian meal generator: hybrid retrieval (MongoDB filters + local embeddings) → Gemini structured draft → scipy gram optimiser → FastAPI + React UI.
 
 Generates **one meal per request** against NRAUS prices and AUSNUT 2023 nutrition.
@@ -10,9 +16,10 @@ Generates **one meal per request** against NRAUS prices and AUSNUT 2023 nutritio
 
 ## Prerequisites
 
-- **Python 3.11+**
-- **Node.js 18+** (for the frontend)
-- **MongoDB** running locally on `mongodb://localhost:27017/`
+- **Python 3.13** (the version CI and the Docker image use)
+- **Node.js 22** (for the frontend)
+- **MongoDB**, either running locally on `mongodb://localhost:27017/` (the default) or a MongoDB Atlas cluster via `MONGODB_URI`
+- **Docker Desktop** (optional, to run the API in a container)
 - A **Gemini API key** ([Google AI Studio](https://aistudio.google.com/apikey))
 
 ---
@@ -32,8 +39,14 @@ cd C:\Users\joshu\OneDrive\Desktop\Joshua\cs\etl
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+| File | Contains | Used by |
+|------|----------|---------|
+| `requirements.txt` | What the API needs at runtime, pinned | The Docker image |
+| `requirements-ingest.txt` | + `pandas`, `openpyxl` for loading data | Your laptop |
+| `requirements-dev.txt` | + `pytest` | Your laptop and CI |
 
 Keep this venv activated for all Python commands below.
 
@@ -46,9 +59,13 @@ Create a `.env` file in the project root (same folder as `api.py`):
 ```env
 GEMINI_API_KEY=your-key-here
 GEMINI_MODEL=gemini-3.5-flash-lite
+
+# Optional. Defaults shown; set MONGODB_URI to an Atlas connection string to use the cloud database.
+# MONGODB_URI=mongodb://localhost:27017/
+# ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-`.env` is gitignored
+`.env` is gitignored. Every setting that differs between your laptop and the server is read from the environment, so the code is identical everywhere.
 
 If `gemini-3.5-flash-lite` is busy or unavailable, try another model from the Gemini docs (e.g. `gemini-flash-lite-latest`).
 
@@ -150,6 +167,51 @@ python playground_meal.py    # Pydantic + optimiser only (no LLM)
 
 ---
 
+## Tests
+
+```powershell
+pytest -v
+```
+
+9 offline tests cover `optimizer.py` and `models.py`. They need no database, Gemini key or internet, so they also run in CI on every push.
+
+---
+
+## Run the API in Docker
+
+```powershell
+docker build -t mgse .
+docker run --env-file .env -p 8000:8080 mgse
+```
+
+Then open http://127.0.0.1:8000/health. The image contains Python, CPU-only PyTorch, the pinned dependencies and the MiniLM model, but no secrets: they are passed in at run time.
+
+---
+
+## Deployment
+
+```
+Browser ──► GitHub Pages (React UI) ──► Cloud Run, asia-south1 (FastAPI + MiniLM) ──► MongoDB Atlas, Mumbai
+                                                   │                                  └─► Gemini API
+                                                   └── secrets from Google Secret Manager
+
+git push to main ──► GitHub Actions: tests ──► build image ──► Artifact Registry ──► Cloud Run deploy ──► check /health
+                                          └──► build React UI with the API URL ──► GitHub Pages
+```
+
+| Piece | Where | Notes |
+|-------|-------|-------|
+| API | Google Cloud Run, `asia-south1` | 2 GiB memory, max 2 instances, scales to zero |
+| Image | Artifact Registry `asia-south1-docker.pkg.dev/mgse-517914/mgse/api` | Tagged with the commit SHA |
+| Database | MongoDB Atlas, Mumbai | API connects as a read-only user; data loaded once from a laptop with a separate read-write user |
+| Secrets | Google Secret Manager | `gemini-api-key`, `mongodb-uri`; the runtime service account can read only these two |
+| Frontend | GitHub Pages | `VITE_API_URL` is baked in at build time |
+| CI/CD | `.github/workflows/ci.yml` | Deploys only from `main`, only after tests pass |
+
+GitHub Actions authenticates to Google with **Workload Identity Federation**: each run gets a short-lived token tied to this repo's `main` branch, so no long-lived key is stored anywhere.
+
+---
+
 ## Project layout (main files)
 
 | Path | Role |
@@ -164,6 +226,9 @@ python playground_meal.py    # Pydantic + optimiser only (no LLM)
 | `api.py` | FastAPI |
 | `evaluate.py` | Batch evaluation |
 | `frontend/` | Vite + React + TypeScript UI |
+| `tests/` | pytest suite (optimiser + schemas) |
+| `Dockerfile`, `.dockerignore` | API container image |
+| `.github/workflows/ci.yml` | Test, build, deploy API and frontend |
 | `datasets/` | NRAUS + AUSNUT Excel sources |
 
 ---

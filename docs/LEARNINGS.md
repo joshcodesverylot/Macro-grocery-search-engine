@@ -148,6 +148,45 @@ These matter more if we add live prices later (e.g. FreshCrawl). The MVP uses a 
 
 ---
 
+## Deployment (Dec 2026)
+
+Answer each prompt in 2–3 sentences of your own, then delete the prompt line.
+
+### Why deploy at all
+> Prompt: what has to exist for a stranger's 2am request to get a meal back, and why couldn't my laptop be it?
+
+### Config lives in the environment
+> Prompt: why is `localhost` wrong on a server, and why do the database address and API key go in environment variables instead of code?
+
+### Separating compute from data
+> Prompt: why does the data live in Atlas instead of next to the API, and how did it get there?
+
+### Least privilege
+> Prompt: why two database users (`mgse-loader`, `mgse-api`), and why can the Cloud Run robot read only two secrets?
+
+### Pinning and packaging
+> Prompt: what goes wrong without pinned versions, and what's the difference between a Dockerfile, an image and a container?
+
+### Why the model is baked into the image
+> Prompt: what would happen on a cold start if the container downloaded MiniLM from Hugging Face instead?
+
+### 127.0.0.1 vs 0.0.0.0
+> Prompt: why did `python api.py` work on my laptop but not inside the container?
+
+### Tests and CI
+> Prompt: what do the tests check without Gemini or Mongo, and why only check that a message starts with "targets conflict"?
+
+### Keyless deploys
+> Prompt: why Workload Identity Federation instead of a key file stored in GitHub?
+
+### Frontend config is baked at build time
+> Prompt: why does `VITE_API_URL` have to be set when `npm run build` runs, and why is the CORS origin `https://joshcodesverylot.github.io` with no path?
+
+### Trade-offs I'd revisit in production
+> Prompt: Atlas allows `0.0.0.0/0`; cold starts; what would I change with a real budget?
+
+---
+
 ## Future implementation
 
 - More than one meal — e.g. a **full week** of meals (currently one meal per request)  
